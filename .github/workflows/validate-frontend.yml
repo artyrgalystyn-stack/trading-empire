@@ -1,0 +1,35 @@
+name: Validate Trading Empire frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract inline application script
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path('index.html').read_text(encoding='utf-8')
+          scripts = re.findall(r'<script>(.*?)</script>', html, flags=re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f'Expected one inline application script, found {len(scripts)}')
+          Path('/tmp/trading-empire-app.js').write_text(scripts[0], encoding='utf-8')
+          required = ['prediction_start', 'prediction_settle', 'prediction_history', 'initData']
+          missing = [item for item in required if item not in scripts[0]]
+          if missing:
+              raise SystemExit('Missing required frontend integration: ' + ', '.join(missing))
+          PY
+      - name: Check JavaScript syntax
+        run: node --check /tmp/trading-empire-app.js
