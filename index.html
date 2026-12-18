@@ -54,6 +54,7 @@ let gameRaf=0;
 function resumeGame(){if(document.hidden)return;if(!gameRaf)gameRaf=requestAnimationFrame(gameLoop);if(state.active&&Date.now()>=new Date(state.active.ends_at).getTime())settleActive()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(gameRaf)cancelAnimationFrame(gameRaf);gameRaf=0;if(chart.raf)cancelAnimationFrame(chart.raf);chart.raf=0}else{chart.dirty=true;drawCandles();resumeGame()}});
 
+resizeChart();
 resumeGame();
 </script>
 <style>
@@ -383,7 +384,7 @@ $('soundToggle').onclick=()=>{chart.sound=!chart.sound;$('soundToggle').textCont
 const saved=chartSettings();if([5,15,60].includes(Number(saved.tf)))chart.tf=Number(saved.tf);if(typeof saved.sound==='boolean')chart.sound=saved.sound;if(saved.amount&&Number(saved.amount)>0)$('stake').value=saved.amount;if([15,30,60,300].includes(Number(saved.duration)))state.duration=Number(saved.duration);if(saved.asset)state.selected=saved.asset;document.querySelectorAll('[data-time]').forEach(b=>b.classList.toggle('active',Number(b.dataset.time)===state.duration));
 $('soundToggle').textContent=chart.sound?'Вкл.':'Выкл.';document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('active',Number(b.dataset.tf)===chart.tf));
 
-resizeChart();setChartTimeframe(chart.tf);bootstrap();
+setChartTimeframe(chart.tf);bootstrap();
 // Countdown is refreshed every second; market quotes are fetched at most once per 3 seconds.
 // Replaced by the single visibility-aware animation loop below.
 </script></body></html>
