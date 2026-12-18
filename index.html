@@ -172,18 +172,23 @@ async function settleActive(){
  }catch(e){toast('Не удалось завершить прогноз: '+e.message)}
  finally{state.settling=false;render()}
 }
+let lastQuoteAt=0,quoteInFlight=false;
 async function tick(){
- const x=currentAsset();if(!x)return;
- try{
-  const q=await getQuote(state.active?.symbol||x.symbol);
-  const target=state.market.find(z=>z.symbol===q.symbol);
-  if(target)target.price=Number(q.price);
-  if(q.symbol===state.selected){if(!chart.candles.length)candleSeed(Number(q.price));else updateCandle(Number(q.price));}
-  if(!state.active||state.active.symbol===state.selected){
-   state.series.push(Number(q.price));if(state.series.length>50)state.series.shift();drawCandles();updateAsset();
-  }
-  $('ticker').innerHTML=state.market.slice(0,6).map(z=>'<span>'+z.symbol+' <b class="muted">'+usd(z.price)+'</b></span>').join('');
- }catch(e){}
+ const x=currentAsset();
+ if(x&&Date.now()-lastQuoteAt>=3000&&!quoteInFlight){
+  quoteInFlight=true;lastQuoteAt=Date.now();
+  try{
+   const q=await getQuote(state.active?.symbol||x.symbol);
+   const target=state.market.find(z=>z.symbol===q.symbol);
+   if(target)target.price=Number(q.price);
+   if(q.symbol===state.selected){if(!chart.candles.length)candleSeed(Number(q.price));else updateCandle(Number(q.price));}
+   if(!state.active||state.active.symbol===state.selected){
+    state.series.push(Number(q.price));if(state.series.length>50)state.series.shift();drawCandles();updateAsset();
+   }
+   $('ticker').innerHTML=state.market.slice(0,6).map(z=>'<span>'+z.symbol+' <b class="muted">'+usd(z.price)+'</b></span>').join('');
+  }catch(e){/* transient quote errors: keep the last valid quote */}
+  finally{quoteInFlight=false}
+ }
  if(state.active){
   const left=Math.max(0,Math.ceil((new Date(state.active.ends_at).getTime()-Date.now())/1000));
   const c=$('countdown');if(c)c.textContent=left+' сек';
@@ -263,8 +268,8 @@ let lastPinch=0;
 cv.addEventListener('pointermove',e=>{if(chart.pointers.size===2){const a=[...chart.pointers.values()];const dist=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(lastPinch){chart.view=Math.max(15,Math.min(160,Math.round(chart.view*(lastPinch/dist))));drawCandles()}lastPinch=dist}});
 cv.addEventListener('pointerup',()=>{lastPinch=0});
 window.addEventListener('resize',resizeChart,{passive:true});
-function chartFrame(){drawCandles();chart.raf=requestAnimationFrame(chartFrame)}
-if(!chart.raf)chart.raf=requestAnimationFrame(chartFrame);
+// Redraw only when data, viewport, or pointer state changes; avoid a permanent 60 FPS loop.
+chart.raf=0;
 document.querySelectorAll('[data-amount]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.amount;$('stake').value=v==='MAX'?Math.floor(state.balance*100)/100:v;document.querySelectorAll('[data-amount]').forEach(x=>x.classList.toggle('active',x===b));saveSettings()}));
 $('stake').addEventListener('input',()=>{document.querySelectorAll('[data-amount]').forEach(x=>x.classList.toggle('active',x.dataset.amount!=='MAX'&&Number(x.dataset.amount)===Number($('stake').value)));saveSettings()});
 function soundResult(win){if(!chart.sound)return;try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;chart.audio=chart.audio||new A();const o=chart.audio.createOscillator(),g=chart.audio.createGain();o.type='sine';o.frequency.value=win?740:220;g.gain.setValueAtTime(.035,chart.audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,chart.audio.currentTime+.18);o.connect(g);g.connect(chart.audio.destination);o.start();o.stop(chart.audio.currentTime+.18)}catch(e){}}
@@ -273,5 +278,6 @@ const saved=chartSettings();if([5,15,60].includes(Number(saved.tf)))chart.tf=Num
 $('soundToggle').textContent=chart.sound?'Вкл.':'Выкл.';document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('active',Number(b.dataset.tf)===chart.tf));
 
 resizeChart();setChartTimeframe(chart.tf);bootstrap();
+// Countdown is refreshed every second; market quotes are fetched at most once per 3 seconds.
 setInterval(tick,1000);
 </script></body></html>
