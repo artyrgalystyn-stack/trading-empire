@@ -115,7 +115,7 @@ async function refreshWallet(){
 }
 async function bootstrap(){
  try{
-  if(!initData){const m=await publicMarket();state.market=m.market||[];renderAssets();warn('Откройте приложение через Telegram');render();return}
+  if(!initData){state.balance=0;const m=await publicMarket();state.market=m.market||[];renderAssets();warn('Откройте приложение через Telegram');render();$('balance').textContent='—';$('net').textContent='—';$('wins').textContent='—';$('accuracy').textContent='—';$('totalTrades').textContent='Только Telegram';return}
   const r=await api('bootstrap');state.authorized=true;
   if(r.wallet)state.balance=Number(r.wallet.cash);
   state.market=(r.market||[]).map(x=>({symbol:x.symbol,name:x.assets?.name||x.symbol,market_type:x.assets?.market_type,price:Number(x.price),change_24h:Number(x.change_24h||0)}));
