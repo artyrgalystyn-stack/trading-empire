@@ -191,7 +191,7 @@ async function tick(){
  }
 }
 $('asset').onchange=e=>{if(state.active){$('asset').value=state.active.symbol;return}state.selected=e.target.value;state.series=[];chart.lastResult=null;const p=Number(currentAsset()?.price)||100;candleSeed(p);updateAsset();draw()};
-document.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>{if(state.active)return;state.duration=Number(b.dataset.time);document.querySelectorAll('[data-time]').forEach(x=>x.classList.toggle('active',x===b))});
+document.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>{if(state.active)return;state.duration=Number(b.dataset.time);document.querySelectorAll('[data-time]').forEach(x=>x.classList.toggle('active',x===b));saveSettings()});
 $('up').onclick=()=>start('up');$('down').onclick=()=>start('down');
 document.querySelectorAll('[data-screen]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===b.dataset.screen));document.querySelectorAll('[data-screen]').forEach(x=>x.classList.toggle('active',x===b));window.scrollTo({top:0,behavior:'smooth'})});
 $('reset').onclick=()=>toast('Баланс хранится на сервере и не сбрасывается из браузера.');
@@ -200,7 +200,7 @@ $('reset').onclick=()=>toast('Баланс хранится на сервере 
 const chart={tf:15,candles:[],view:72,offset:0,cross:null,entry:null,lastResult:null,raf:0,lastPrice:null,drag:null,pointers:new Map(),sound:true,audio:null};
 const moneyFmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:n<10?5:2});
 function chartSettings(){try{return JSON.parse(localStorage.getItem('te_ui_settings')||'{}')}catch(e){return {}}}
-function saveSettings(){try{localStorage.setItem('te_ui_settings',JSON.stringify({tf:chart.tf,sound:chart.sound,amount:$('stake').value}))}catch(e){}}
+function saveSettings(){try{localStorage.setItem('te_ui_settings',JSON.stringify({tf:chart.tf,sound:chart.sound,amount:$('stake').value,duration:state.duration,asset:state.selected}))}catch(e){}}
 function candleSeed(price){
  const now=Date.now(),step=chart.tf*1000;let p=Number(price)||100;
  chart.candles=[];
@@ -244,7 +244,7 @@ function drawCandles(){
  const py=y(price);ctx.setLineDash([4*dpr,4*dpr]);ctx.strokeStyle='#d8b46a';ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(W-right,py);ctx.stroke();ctx.setLineDash([]);
  ctx.fillStyle='#d8b46a';ctx.fillRect(W-right+1*dpr,py-9*dpr,right-2*dpr,18*dpr);ctx.fillStyle='#101722';ctx.textAlign='center';ctx.fillText(moneyFmt(price),W-right/2,py);
  // Entry line and countdown marker
- if(state.active&&Number.isFinite(Number(state.active.entry_price))){const ep=Number(state.active.entry_price),ey=y(ep);ctx.setLineDash([5*dpr,3*dpr]);ctx.strokeStyle='#8b7bda';ctx.beginPath();ctx.moveTo(left,ey);ctx.lineTo(W-right,ey);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8b7bda';ctx.fillText('ВХОД',left+24*dpr,Math.max(top+8*dpr,ey-9*dpr))}
+ if(state.active&&Number.isFinite(Number(state.active.entry_price))){const ep=Number(state.active.entry_price),ey=y(ep);ctx.setLineDash([5*dpr,3*dpr]);ctx.strokeStyle='#8b7bda';ctx.beginPath();ctx.moveTo(left,ey);ctx.lineTo(W-right,ey);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8b7bda';const remain=Math.max(0,Math.ceil((new Date(state.active.ends_at).getTime()-Date.now())/1000));ctx.fillText('ВХОД · '+remain+'с',left+38*dpr,Math.max(top+8*dpr,ey-9*dpr))}
  // Result pin
  if(chart.lastResult){const ry=y(Number(chart.lastResult.price)||price);ctx.fillStyle=chart.lastResult.status==='win'?'#20c997':'#f06473';ctx.beginPath();ctx.arc(W-right-5*dpr,Math.max(top+5*dpr,Math.min(H-bottom-5*dpr,ry)),4*dpr,0,Math.PI*2);ctx.fill()}
  if(chart.cross){const cx=chart.cross.x,cy=chart.cross.y;ctx.strokeStyle='#9aa9bc';ctx.setLineDash([3*dpr,3*dpr]);ctx.beginPath();ctx.moveTo(cx,top);ctx.lineTo(cx,H-bottom);ctx.moveTo(left,cy);ctx.lineTo(W-right,cy);ctx.stroke();ctx.setLineDash([]);const idx=Math.max(0,Math.min(visible.length-1,Math.round((cx-left)/plotW*visible.length-.5))),c=visible[idx];if(c){$('ohlcLabel').textContent='O '+moneyFmt(c.o)+'  H '+moneyFmt(c.h)+'  L '+moneyFmt(c.l)+'  C '+moneyFmt(c.c)}}
@@ -263,11 +263,13 @@ let lastPinch=0;
 cv.addEventListener('pointermove',e=>{if(chart.pointers.size===2){const a=[...chart.pointers.values()];const dist=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(lastPinch){chart.view=Math.max(15,Math.min(160,Math.round(chart.view*(lastPinch/dist))));drawCandles()}lastPinch=dist}});
 cv.addEventListener('pointerup',()=>{lastPinch=0});
 window.addEventListener('resize',resizeChart,{passive:true});
+function chartFrame(){drawCandles();chart.raf=requestAnimationFrame(chartFrame)}
+if(!chart.raf)chart.raf=requestAnimationFrame(chartFrame);
 document.querySelectorAll('[data-amount]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.amount;$('stake').value=v==='MAX'?Math.floor(state.balance*100)/100:v;document.querySelectorAll('[data-amount]').forEach(x=>x.classList.toggle('active',x===b));saveSettings()}));
 $('stake').addEventListener('input',()=>{document.querySelectorAll('[data-amount]').forEach(x=>x.classList.toggle('active',x.dataset.amount!=='MAX'&&Number(x.dataset.amount)===Number($('stake').value)));saveSettings()});
 function soundResult(win){if(!chart.sound)return;try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;chart.audio=chart.audio||new A();const o=chart.audio.createOscillator(),g=chart.audio.createGain();o.type='sine';o.frequency.value=win?740:220;g.gain.setValueAtTime(.035,chart.audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,chart.audio.currentTime+.18);o.connect(g);g.connect(chart.audio.destination);o.start();o.stop(chart.audio.currentTime+.18)}catch(e){}}
 $('soundToggle').onclick=()=>{chart.sound=!chart.sound;$('soundToggle').textContent=chart.sound?'Вкл.':'Выкл.';saveSettings()};
-const saved=chartSettings();if([5,15,60].includes(Number(saved.tf)))chart.tf=Number(saved.tf);if(typeof saved.sound==='boolean')chart.sound=saved.sound;if(saved.amount&&Number(saved.amount)>0)$('stake').value=saved.amount;
+const saved=chartSettings();if([5,15,60].includes(Number(saved.tf)))chart.tf=Number(saved.tf);if(typeof saved.sound==='boolean')chart.sound=saved.sound;if(saved.amount&&Number(saved.amount)>0)$('stake').value=saved.amount;if([15,30,60,300].includes(Number(saved.duration)))state.duration=Number(saved.duration);if(saved.asset)state.selected=saved.asset;document.querySelectorAll('[data-time]').forEach(b=>b.classList.toggle('active',Number(b.dataset.time)===state.duration));
 $('soundToggle').textContent=chart.sound?'Вкл.':'Выкл.';document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('active',Number(b.dataset.tf)===chart.tf));
 
 resizeChart();setChartTimeframe(chart.tf);bootstrap();
