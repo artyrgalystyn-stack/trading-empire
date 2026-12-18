@@ -180,7 +180,7 @@ async function tick(){
   if(target)target.price=Number(q.price);
   if(q.symbol===state.selected){if(!chart.candles.length)candleSeed(Number(q.price));else updateCandle(Number(q.price));}
   if(!state.active||state.active.symbol===state.selected){
-   state.series.push(Number(q.price));if(state.series.length>50)state.series.shift();draw();updateAsset();
+   state.series.push(Number(q.price));if(state.series.length>50)state.series.shift();drawCandles();updateAsset();
   }
   $('ticker').innerHTML=state.market.slice(0,6).map(z=>'<span>'+z.symbol+' <b class="muted">'+usd(z.price)+'</b></span>').join('');
  }catch(e){}
