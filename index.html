@@ -118,7 +118,7 @@ function render(){
 function renderAssets(){
  $('asset').innerHTML=state.market.map(x=>'<option value="'+x.symbol+'">'+x.name+' ('+x.symbol+')</option>').join('');
  if(!state.market.some(x=>x.symbol===state.selected))state.selected=state.market[0]?.symbol||'BTC';
- $('asset').value=state.selected;updateAsset();
+ $('asset').value=state.selected;updateAsset();if(chart.candles.length&&currentAsset()?.price)candleSeed(Number(currentAsset().price));
  $('ticker').innerHTML=state.market.slice(0,6).map(x=>'<span>'+x.symbol+' <b class="muted">'+usd(x.price)+'</b></span>').join('');
 }
 async function loadHistory(){
