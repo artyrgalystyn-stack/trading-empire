@@ -123,7 +123,7 @@ async function bootstrap(){
   if(!state.market.length){const m=await publicMarket();state.market=m.market||[]}
   renderAssets();await refreshWallet();await loadHistory();
   const u=tg?.initDataUnsafe?.user;if(u)$('username').textContent=[u.first_name,u.last_name].filter(Boolean).join(' ')||'Trader';
- }catch(e){try{const m=await publicMarket();state.market=m.market||[];renderAssets()}catch(x){}warn(e.message==='SERVER_NOT_CONFIGURED'?'Сервер авторизации ещё не настроен. Администратору нужно добавить TELEGRAM_BOT_TOKEN в Supabase → Edge Functions → Secrets.':'Не удалось войти: '+e.message);render();toast(e.message==='SERVER_NOT_CONFIGURED'?'Требуется настройка сервера':e.message)}
+ }catch(e){state.authorized=false;state.balance=0;state.history=[];try{const m=await publicMarket();state.market=m.market||[];renderAssets()}catch(x){}warn(e.message==='SERVER_NOT_CONFIGURED'?'Сервер авторизации ещё не настроен. Администратору нужно добавить TELEGRAM_BOT_TOKEN в Supabase → Edge Functions → Secrets.':'Не удалось войти: '+e.message);render();$('balance').textContent='—';$('net').textContent='—';toast(e.message==='SERVER_NOT_CONFIGURED'?'Требуется настройка сервера':e.message)}
 }
 async function start(dir){
  if(!state.authorized){toast('Открой приложение через Telegram');return}
